@@ -12,3 +12,17 @@ create table if not exists public.subscribers (
 -- Row-level security on with no policies: the public (anon) key can't read or write anything.
 -- Only the server (api/ on Vercel and scripts/ on this Mac, with the service-role key) can.
 alter table public.subscribers enable row level security;
+
+-- Blasts sent from /admin: one row per send to everyone. Also stops the same text going out twice by accident.
+create table if not exists public.blasts (
+  id          bigint generated always as identity primary key,
+  body        text not null,
+  status      text not null default 'sending',  -- 'sending', 'done'
+  recipients  int  not null default 0,
+  sent        int  not null default 0,
+  failed      int  not null default 0,
+  failures    jsonb not null default '[]',      -- [{ phone, code }]
+  created_at  timestamptz not null default now(),
+  finished_at timestamptz
+);
+alter table public.blasts enable row level security;
