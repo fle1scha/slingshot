@@ -10,7 +10,8 @@
    Settings: ADMIN_PASSWORD (12+ characters), ADMIN_PHONE_NUMBER, plus the Supabase and Twilio ones. */
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { toE164, supabaseReady, db, sendSms } from './_lib/services.js';
+import { toE164, sendSms } from './_lib/services.js';
+import { getStore } from './_lib/store.js';
 
 const TEST_VALID_MS = 2 * 3600_000;
 const PARALLEL = 6;
@@ -39,16 +40,6 @@ function passwordOk(given) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-async function everyone() {
-  const out = [];
-  for (let from = 0; ; from += 1000) {
-    const r = await db(`subscribers?select=phone&opted_out=eq.false&order=id&offset=${from}&limit=1000`);
-    if (!r.ok) throw new Error(`supabase ${r.status}`);
-    out.push(...r.data.map(x => x.phone));
-    if (r.data.length < 1000) return out;
-  }
-}
-
 export async function POST(request) {
   let req;
   try { req = await request.json(); } catch { return fail('bad request'); }
@@ -56,18 +47,17 @@ export async function POST(request) {
     await new Promise(r => setTimeout(r, 800));                         // slow down guessing
     return fail('wrong password', 401);
   }
-  if (!supabaseReady()) return fail('Supabase is not configured', 503);
+  const store = getStore();
+  if (!store) return fail('the list is not configured (Supabase settings missing)', 503);
   const adminPhone = toE164(process.env.ADMIN_PHONE_NUMBER);
 
   if (req.action === 'status') {
-    const [list, recent] = await Promise.all([
-      db('subscribers?select=id&opted_out=eq.false&limit=1', { prefer: 'count=exact' }),
-      db('blasts?select=id,body,status,recipients,sent,failed,created_at&order=id.desc&limit=5')
-    ]);
+    const [listSize, recent] = await Promise.all([store.activeCount(), store.recentBlasts()]);
     return json({
-      listSize: list.count,
+      listSize,
       testPhone: adminPhone ? adminPhone.slice(-4) : null,
-      recent: recent.ok ? recent.data : null,                            // null = the blasts table isn't there yet
+      recent,                                                            // null = the blast_log table isn't there yet
+      store: store.kind,                                                 // 'memory' = a preview: pretend list, nothing saved
       smsOff: process.env.SEND_SMS === 'off'
     });
   }
@@ -87,16 +77,14 @@ export async function POST(request) {
     if (!tokenOk(req.testToken, text)) return fail('send a test of this exact text first (tests last 2 hours)');
     if (String(req.confirm || '').trim().toLowerCase() !== 'broadcast') return fail("type 'broadcast' to confirm");
 
-    const since = new Date(Date.now() - 12 * 3600_000).toISOString();
-    const dup = await db(`blasts?select=id&body=eq.${encodeURIComponent(text)}&created_at=gte.${since}&limit=1`);
-    if (!dup.ok) return fail('the blasts table is missing: run supabase/002_blasts.sql in Supabase', 503);
-    if (dup.data.length) return fail('this exact text already went to everyone in the last 12 hours');
+    const dup = await store.sentRecently(text, 12);
+    if (dup === null) return fail('the blast_log table is missing: run supabase/002_blast_log.sql in Supabase', 503);
+    if (dup) return fail('this exact text already went to everyone in the last 12 hours');
 
     let numbers;
-    try { numbers = await everyone(); } catch { return fail('could not read the list', 502); }
-    const row = await db('blasts', { method: 'POST', prefer: 'return=representation', body: { body: text, recipients: numbers.length } });
-    if (!row.ok) return fail('could not record the blast', 502);
-    const id = row.data[0].id;
+    try { numbers = await store.activePhones(); } catch { return fail('could not read the list', 502); }
+    const id = await store.startBlast(text, numbers.length);
+    if (!id) return fail('could not record the blast', 502);
 
     let sent = 0, next = 0;
     const failures = [];
@@ -106,16 +94,12 @@ export async function POST(request) {
         const r = await sendSms(phone, text);
         if (r.ok) { sent++; continue; }
         failures.push({ phone, code: r.code ?? null });
-        if (r.code === 21610)                                            // they replied STOP: skip them from now on
-          await db(`subscribers?phone=eq.${encodeURIComponent(phone)}`, { method: 'PATCH', body: { opted_out: true }, prefer: 'return=minimal' });
+        if (r.code === 21610) await store.markOptedOut(phone);           // they replied STOP: skip them from now on
       }
     }
     await Promise.all(Array.from({ length: PARALLEL }, worker));
 
-    await db(`blasts?id=eq.${id}`, {
-      method: 'PATCH', prefer: 'return=minimal',
-      body: { status: 'done', sent, failed: failures.length, failures, finished_at: new Date().toISOString() }
-    });
+    await store.finishBlast(id, { sent, failures });
     const codes = {};
     for (const f of failures) codes[f.code] = (codes[f.code] || 0) + 1;
     return json({ ok: true, recipients: numbers.length, sent, failed: failures.length, failureCodes: codes });

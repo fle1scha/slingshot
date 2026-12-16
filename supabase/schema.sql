@@ -14,7 +14,7 @@ create table if not exists public.subscribers (
 alter table public.subscribers enable row level security;
 
 -- Blasts sent from /admin: one row per send to everyone. Also stops the same text going out twice by accident.
-create table if not exists public.blasts (
+create table if not exists public.blast_log (
   id          bigint generated always as identity primary key,
   body        text not null,
   status      text not null default 'sending',  -- 'sending', 'done'
@@ -25,4 +25,4 @@ create table if not exists public.blasts (
   created_at  timestamptz not null default now(),
   finished_at timestamptz
 );
-alter table public.blasts enable row level security;
+alter table public.blast_log enable row level security;

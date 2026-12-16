@@ -51,8 +51,9 @@
   </section>
 
   <section id="app" hidden>
+    <p class="warn" id="dev-list" hidden><b>dev preview:</b> pretend list (your number only), nothing is saved and the real list is never touched. texts are real.</p>
     <p class="warn" id="sms-off" hidden>SEND_SMS=off here: nothing is really texted, sends are only logged.</p>
-    <p class="warn" id="no-table" hidden>The blasts table is missing. Run <code>supabase/002_blasts.sql</code> in Supabase before sending to everyone.</p>
+    <p class="warn" id="no-table" hidden>The blast_log table is missing. Run <code>supabase/002_blast_log.sql</code> in Supabase before sending to everyone.</p>
 
     <div class="step">
       <h2>1 · write</h2>
@@ -154,6 +155,8 @@
     $('list-size').textContent = listSize;
     $('test-phone').textContent = r.testPhone || '????';
     $('sms-off').hidden = !r.smsOff;
+    $('dev-list').hidden = r.store !== 'memory';
+    document.title = (r.store === 'memory' ? 'DEV · ' : '') + 'slingshot · blast';
     showRecent(r.recent);
     refresh();
     return true;

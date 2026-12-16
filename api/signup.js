@@ -1,12 +1,13 @@
 /* The "stay in touch" form on the home page posts here.
    POST /api/signup  { name, phone_number, website }   (website = a hidden field only bots fill in)
 
-   Adds the number to Supabase (table subscribers) and texts a welcome message from the Twilio number.
+   Adds the number to the list (Supabase in production; a pretend list on previews, see _lib/store.js) and texts a welcome message from the Twilio number.
    Defences against bots pumping texts to random numbers: the hidden field, US non-toll-free numbers only,
    and nothing is texted twice to the same number. Rate limiting per IP is done by a Vercel Firewall rule
    on /api/signup (see README), so no IP addresses are stored. */
 
-import { toE164, supabaseReady, db, sendSms } from './_lib/services.js';
+import { toE164, sendSms } from './_lib/services.js';
+import { getStore } from './_lib/store.js';
 
 const WELCOME = "slingshot is a community adventure project. we'll text you soon. STOP to opt out.";
 
@@ -23,18 +24,12 @@ export async function POST(request) {
   const phone = toE164(body?.phone_number);
   if (!phone) return fail('enter a 10-digit US phone number.');
 
-  if (!supabaseReady()) return fail('sign-ups open soon.', 503);
+  const store = getStore();
+  if (!store) return fail('sign-ups open soon.', 503);
 
-  const ins = await db('subscribers', {
-    method: 'POST',
-    prefer: 'return=minimal',
-    body: { name, phone }
-  });
-  if (ins.status === 409) return fail('already with us.');
-  if (!ins.ok) {
-    console.error('supabase insert failed', ins.status, ins.data);
-    return fail('error. please try again later.', 502);
-  }
+  const added = await store.addSubscriber(name, phone);
+  if (added === 'exists') return fail('already with us.');
+  if (added === 'error') return fail('error. please try again later.', 502);
 
   const sms = await sendSms(phone, WELCOME);
   if (!sms.ok) {
