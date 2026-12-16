@@ -2,8 +2,6 @@
 README.md
 scripts/
 supabase/
-execute_blast.py
-config.py
 contacts*.txt
 .env
 .env.*
