@@ -1,0 +1,14 @@
+{
+  "name": "slingshot",
+  "private": true,
+  "type": "module",
+  "description": "slingshot.wtf: static page + small Vercel functions (api/) for SMS sign-ups via Twilio, list in Supabase",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vercel dev --listen 3000",
+    "blast": "node --env-file=.env scripts/blast.mjs",
+    "import": "node --env-file=.env scripts/import.mjs"
+  }
+}

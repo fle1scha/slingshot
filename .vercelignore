@@ -1,0 +1,7 @@
+# kept in GitHub but not published on the site
+README.md
+scripts/
+supabase/
+execute_blast.py
+config.py
+contacts*.txt

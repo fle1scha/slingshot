@@ -48,16 +48,18 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   const name = nameInput.value.trim();
-  const phoneNumber = phoneNumberInput.value.trim();
+  const phoneNumber = phoneNumberInput.value.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
 
   if (isValidName(name) && isValidPhoneNumber(phoneNumber)) {
     try {
-      const response = await fetch("/", {
+      const response = await fetch("/api/signup", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: new URLSearchParams({ name, phone_number: phoneNumber }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          phone_number: phoneNumber,
+          website: document.getElementById("website").value,
+        }),
       });
 
       const data = await response.json();
@@ -163,8 +165,12 @@ let currentImageIndex = 0;
 
 // Fetch images with a limit per request
 async function fetchImages() {
-  const response = await fetch(`/api/arenadata`);
-  const newImages = await response.json();
+  let newImages = [];
+  try {
+    const response = await fetch(`/api/arena`);
+    if (response.ok) newImages = await response.json();
+  } catch {}
+  if (!newImages.length) return; // no images: keep the gif background
 
   // Append new images to the existing list
   images = [...images, ...newImages];

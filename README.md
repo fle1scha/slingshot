@@ -1,76 +1,44 @@
-## slingshot
+# slingshot
 
-### To-Do: Tickets 
+slingshot.wtf: a sign-up page for bike races, trail runs, campouts and other adventures. People leave their name and number, get a welcome text, and you text everyone when there's something on.
 
-### Setup
-To set up the project, follow these steps:
+Built like padstal: static files, a few small Vercel functions, no build step and no npm dependencies.
 
-1. Create a virtual environment:
+## What's where
+- `index.html`, `static/`: the page (gif background, Are.na slideshow on top, the "stay in touch" form)
+- `api/signup.js`: the form posts here. It adds the number to Supabase and sends the welcome text through Twilio.
+- `api/arena.js`: background images from an Are.na channel (`ARENA_CHANNEL`, default `left-coast`)
+- `api/_lib/services.js`: the Supabase and Twilio calls, plus US phone-number checks
+- `scripts/blast.mjs`: texts everyone on the list (run on your Mac)
+- `scripts/import.mjs`: loads existing numbers into the list
+- `supabase/schema.sql`: the one table, `subscribers`
 
+## Setup (once)
+1. **Supabase:** create a project at supabase.com. In the SQL Editor, run `supabase/schema.sql`. Under Project Settings → API, copy the project URL and the `service_role` key.
+2. **Local settings:** `cp .env.example .env`, then fill it in. Keep `SEND_SMS=off` locally so testing doesn't send real texts.
+3. **Vercel:** run `vercel link` (new project, e.g. `slingshot`). In Vercel → Settings → Environment Variables, add `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_PHONE_NUMBER`. Don't add `SEND_SMS` there.
+4. **Connect GitHub:** connect fle1scha/slingshot to the project so a push to `master` deploys. Or deploy by hand with `vercel --prod`.
+5. **Domain:** add slingshot.wtf to the Vercel project and point its DNS at Vercel.
+6. **Rate limit:** in Vercel → Firewall, add a rule that rate-limits `/api/signup`, e.g. 5 requests a minute per IP. This is the only per-IP limit, because the code doesn't store IP addresses. The code adds its own checks: the hidden bot field and US numbers only (no toll-free).
+7. **Twilio:** check the account still has credit, and that the number's A2P 10DLC registration is still active. US carriers block unregistered texts.
+
+## Run locally
+`npm run dev`, then open http://localhost:3000. This uses `vercel dev`, which reads `.env`.
+
+## Load the old list
 ```zsh
-python3 -m venv venv
+npm run import -- --from-twilio --dry-run            # every number the Twilio number has texted
+npm run import -- --file contacts-from-execute_blast.txt --dry-run
 ```
+Run each again without `--dry-run` to write the numbers. Numbers already on the list are skipped. `contacts*.txt` files are git-ignored.
 
-2. Activate the virtual environment:
-
-On macOS and Linux:
+## Send a blast
 ```zsh
-source venv/bin/activate
+npm run blast -- -n 4155550123 "test: ride tonight 17:30"     # just you first
+npm run blast -- --dry-run "ride tonight 17:30, meet at ..."   # see who'd get it
+npm run blast -- "ride tonight 17:30, meet at ..."             # everyone; asks you to type 'broadcast'
 ```
+"STOP to opt out." is added if the message doesn't already include it. Anyone who has replied STOP is marked `opted_out` and skipped from then on.
 
-On Windows:
-```zsh
-venv\Scripts\activate
-```
-
-3. Install the required Python modules:
-
-```zsh
-pip3 install -r requirements.txt
-```
-
-4. Twilio 
-
-Sign up for a Twilio account and obtain your Account SID, auth token, and a Twilio phone number.
-
-5. Set up environment variables
-
-Configure the following environment variables with your Twilio and MySQL credentials. At the moment, these are stored in `.env` and loaded into `config.py`. 
-
-```python
-# Twilio configuration
-TWILIO_ACCOUNT_SID
-TWILIO_AUTH_TOKEN
-TWILIO_PHONE_NUMBER
-```
-
-On AWS, Elastic Beanstalk will also set the following environment variables, so they should be configured for local work too.
-```python
-RDS_HOSTNAME
-RDS_PORT
-RDS_USERNAME
-RDS_PASSWORD
-RDS_DB_NAME
-```
-
-
-### Usage
-Run the script below to set up the database and start the server.  The web app will be accessible at http://localhost:5000.
-
-```zsh
-python3 app.py
-```
-
-To hit the mysql server locally, use the following command. You will be prompted to enter the password for the user for root.
-
-```zsh
-mysql -h localhost -u root -p
-```
-
-## Preparing for deployment
-```zsh
-zip -r `date +%d%m%y`-slingshot.zip . -x "*.git*" -x "__pycache__/*" -x "*.env" -x "*.vscode*" -x "venv/*"
-```
-
-### License
-This project is licensed under the MIT License.
+## License
+MIT

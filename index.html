@@ -6,7 +6,7 @@
     <title>slingshot</title>
     <link
       rel="stylesheet"
-      href="{{ url_for('static', filename='styles.css') }}"
+      href="/static/styles.css"
     />
     <style>
       /* Style for the button */
@@ -61,7 +61,7 @@
   <body>
     <div id="background-video">
       <img
-        src="{{ url_for('static', filename='park_relay.gif') }}"
+        src="/static/park_relay.gif"
         alt="Background Image"
         class="video-background"
       />
@@ -88,6 +88,8 @@
       <div class="card">
         <div id="form-group">
           <form class="form-container" method="POST" id="form" novalidate>
+            <!-- only bots fill this in -->
+            <input type="text" name="website" id="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px" />
             <input
               type="text"
               class="form-input"
@@ -118,6 +120,6 @@
       </div>
     </div>
 
-    <script src="{{ url_for('static', filename='script.js') }}"></script>
+    <script src="/static/script.js"></script>
   </body>
 </html>

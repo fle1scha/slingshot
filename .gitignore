@@ -114,3 +114,9 @@ pyvenv.cfg
 # System files
 Thumbs.db
 Desktop.ini
+# slingshot (vercel + local)
+.vercel
+.env
+node_modules/
+contacts*.txt
+.env*
