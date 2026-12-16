@@ -36,7 +36,8 @@ export async function db(path, { method = 'GET', body, prefer } = {}) {
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(8000)
-  });
+  }).catch(e => { console.error('supabase unreachable', e.cause?.code || e.message); return null; });
+  if (!r) return { ok: false, status: 0, data: null, count: null };
   const text = await r.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }

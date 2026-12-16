@@ -11,7 +11,9 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { toE164, sendSms } from './_lib/services.js';
-import { getStore } from './_lib/store.js';
+import { getStore, usesRealList } from './_lib/store.js';
+
+const DEV_MAX_RECIPIENTS = 5;   // outside production a send to more numbers than this is refused, whatever the list says
 
 const TEST_VALID_MS = 2 * 3600_000;
 const PARALLEL = 6;
@@ -83,6 +85,8 @@ export async function POST(request) {
 
     let numbers;
     try { numbers = await store.activePhones(); } catch { return fail('could not read the list', 502); }
+    if (!usesRealList() && numbers.length > DEV_MAX_RECIPIENTS)
+      return fail(`dev safety: this isn't production, and the list has ${numbers.length} numbers (max ${DEV_MAX_RECIPIENTS})`);
     const id = await store.startBlast(text, numbers.length);
     if (!id) return fail('could not record the blast', 502);
 

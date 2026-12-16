@@ -1,12 +1,11 @@
-/* Where the phone list and the blast history live, behind one small interface:
+/* Where the phone list and the blast history live, behind one small interface.
 
-   production / this Mac with SUPABASE_* set  → Supabase (tables subscribers and blast_log)
-   any Vercel preview (VERCEL_ENV=preview),
-   or LIST_STORE=memory                       → a pretend list held in memory: only DEV_LIST numbers
-                                                 (comma-separated; default ADMIN_PHONE_NUMBER). Nothing is saved,
-                                                 and Supabase is never contacted, whatever settings exist.
-   neither                                    → null (sign-ups closed)
-
+   Only production uses the real list:
+     VERCEL_ENV=production (the live site)          → Supabase (tables subscribers and blast_log)
+     LIST_STORE=supabase (set by hand, on this Mac) → Supabase, for testing against the real list with SEND_SMS=off
+     anything else (Vercel previews, `vercel dev`)  → a pretend list held in memory: only DEV_LIST numbers
+                                                      (comma-separated; default ADMIN_PHONE_NUMBER). Nothing is saved,
+                                                      and Supabase is never contacted, whatever settings exist.
    The memory store resets whenever Vercel starts a fresh copy of the function: fine for testing. */
 
 import { toE164, supabaseReady, db } from './services.js';
@@ -97,8 +96,8 @@ function memoryStore() {
 }
 
 let memory;
+export const usesRealList = () => process.env.VERCEL_ENV === 'production' || process.env.LIST_STORE === 'supabase';
 export function getStore() {
-  if (process.env.VERCEL_ENV === 'preview' || process.env.LIST_STORE === 'memory') return (memory ||= memoryStore());
-  if (supabaseReady()) return supabaseStore;
-  return null;
+  if (!usesRealList()) return (memory ||= memoryStore());
+  return supabaseReady() ? supabaseStore : null;
 }
