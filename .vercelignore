@@ -5,3 +5,7 @@ supabase/
 execute_blast.py
 config.py
 contacts*.txt
+.env
+.env.*
+__pycache__/
+venv/
